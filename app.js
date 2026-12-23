@@ -167,7 +167,16 @@
   });
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); instalar = e; if (!lido && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) desenhar(); });
   addEventListener('appinstalled', () => { instalar = null; });
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);
+  // Guarda o aplicativo no aparelho. Com internet ruim pode falhar: tenta de novo e avisa quando ficar pronto.
+  if ('serviceWorker' in navigator) {
+    const sw = navigator.serviceWorker, deNovo = () => setTimeout(guardarApp, 15000);
+    const guardarApp = () => sw.register('sw.js').then(r => {
+      const n = r.installing;
+      if (n && !r.active) n.addEventListener('statechange', () => { if (n.state === 'redundant') deNovo(); });
+    }).catch(e => { console.error(e); if (!sw.controller) deNovo(); });
+    if (!sw.controller) sw.ready.then(() => avisar('Pronto! Já pode usar sem internet.'));
+    guardarApp();
+  }
   if (history.state?.lido) history.replaceState(null, '');
   desenhar();
 })();
